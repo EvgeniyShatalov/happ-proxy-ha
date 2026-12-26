@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Happ Proxy",
+        "description": "Введите URL монитора на VM Proxmox (например, http://192.168.1.10:18080)",
+        "data": {
+          "vm_url": "Monitor URL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the monitor. Check URL and /health availability.",
+      "invalid_url": "URL must start with http:// or https://"
+    },
+    "abort": {
+      "already_configured": "Integration is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Happ Proxy options",
+        "description": "Change monitor URL and access settings",
+        "data": {
+          "vm_url": "Monitor URL",
+          "panel_admin_only": "Panel for administrators only",
+          "api_admin_only": "API for administrators only",
+          "allowed_ips": "Allowed IPs/CIDRs",
+          "allowed_users": "Allowed users"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the monitor. Check URL and /health availability.",
+      "invalid_url": "URL must start with http:// or https://"
+    }
+  },
+  "services": {
+    "restart_service": {
+      "name": "Restart service",
+      "description": "Restart a proxy service (happ-proxy, happ-lan-socks, happ-lan-http, mtproxyl-telemt) or all of them.",
+      "fields": {
+        "service": {
+          "name": "Service",
+          "description": "Service name or all to restart the whole chain."
+        }
+      }
+    },
+    "update_subscription": {
+      "name": "Update subscription",
+      "description": "Update the Happ subscription and reload the server list.",
+      "fields": {
+        "name": {
+          "name": "Subscription name",
+          "description": "Subscription name in happ-cli (default: imp)."
+        }
+      }
+    },
+    "switch_server": {
+      "name": "Switch server",
+      "description": "Switch the active Happ server by index. Excluded servers (tag 'Осталось') are rejected.",
+      "fields": {
+        "index": {
+          "name": "Server index",
+          "description": "Server number from happ-cli list."
+        }
+      }
+    },
+    "next_valid": {
+      "name": "Next valid server",
+      "description": "Switch to the next valid Happ server."
+    },
+    "refresh": {
+      "name": "Refresh",
+      "description": "Force refresh monitor data (integration coordinator)."
+    }
+  }
+}

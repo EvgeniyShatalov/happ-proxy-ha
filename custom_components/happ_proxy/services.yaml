@@ -1,0 +1,55 @@
+restart_service:
+  name: Restart service
+  description: Перезапустить сервис прокси (happ-proxy, happ-lan-socks, happ-lan-http, mtproxyl-telemt) или все сразу.
+  fields:
+    service:
+      name: Service
+      description: Имя сервиса или all для перезапуска всей цепочки.
+      required: false
+      default: happ-proxy
+      example: happ-proxy
+      selector:
+        select:
+          options:
+            - happ-proxy
+            - happ-lan-socks
+            - happ-lan-http
+            - mtproxyl-telemt
+            - all
+
+update_subscription:
+  name: Update subscription
+  description: Обновить подписку Happ и перечитать список серверов.
+  fields:
+    name:
+      name: Subscription name
+      description: Имя подписки в happ-cli (по умолчанию imp).
+      required: false
+      default: imp
+      example: imp
+      selector:
+        text:
+
+switch_server:
+  name: Switch server
+  description: Переключить активный сервер Happ по индексу. Исключённые серверы (тег «Осталось») отклоняются.
+  fields:
+    index:
+      name: Server index
+      description: Номер сервера из списка happ-cli.
+      required: true
+      example: 3
+      selector:
+        number:
+          min: 1
+          max: 999
+          step: 1
+          mode: box
+
+next_valid:
+  name: Next valid server
+  description: Перейти на следующий допустимый сервер Happ.
+
+refresh:
+  name: Refresh
+  description: Принудительно обновить данные монитора (координатор интеграции).

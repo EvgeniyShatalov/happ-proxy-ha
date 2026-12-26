@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Happ Proxy",
+        "description": "Введите URL монитора на VM Proxmox (например, http://192.168.1.10:18080)",
+        "data": {
+          "vm_url": "URL монитора"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось подключиться к монитору. Проверьте URL и доступность /health.",
+      "invalid_url": "URL должен начинаться с http:// или https://"
+    },
+    "abort": {
+      "already_configured": "Интеграция уже настроена."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Настройки Happ Proxy",
+        "description": "Изменение URL и параметров доступа",
+        "data": {
+          "vm_url": "URL монитора",
+          "panel_admin_only": "Панель только администраторам",
+          "api_admin_only": "API только администраторам",
+          "allowed_ips": "Разрешённые IP/CIDR",
+          "allowed_users": "Разрешённые пользователи"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось подключиться к монитору. Проверьте URL и доступность /health.",
+      "invalid_url": "URL должен начинаться с http:// или https://"
+    }
+  },
+  "services": {
+    "restart_service": {
+      "name": "Перезапустить сервис",
+      "description": "Перезапустить сервис прокси (happ-proxy, happ-lan-socks, happ-lan-http, mtproxyl-telemt) или все сразу.",
+      "fields": {
+        "service": {
+          "name": "Сервис",
+          "description": "Имя сервиса или all для перезапуска всей цепочки."
+        }
+      }
+    },
+    "update_subscription": {
+      "name": "Обновить подписку",
+      "description": "Обновить подписку Happ и перечитать список серверов.",
+      "fields": {
+        "name": {
+          "name": "Имя подписки",
+          "description": "Имя подписки в happ-cli (по умолчанию imp)."
+        }
+      }
+    },
+    "switch_server": {
+      "name": "Переключить сервер",
+      "description": "Переключить активный сервер Happ по индексу. Исключённые серверы (тег «Осталось») отклоняются.",
+      "fields": {
+        "index": {
+          "name": "Номер сервера",
+          "description": "Номер сервера из списка happ-cli."
+        }
+      }
+    },
+    "next_valid": {
+      "name": "Следующий допустимый сервер",
+      "description": "Перейти на следующий допустимый сервер Happ."
+    },
+    "refresh": {
+      "name": "Обновить данные",
+      "description": "Принудительно обновить данные монитора (координатор интеграции)."
+    }
+  }
+}
