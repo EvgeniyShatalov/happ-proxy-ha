@@ -46,6 +46,18 @@ switch_server:
           step: 1
           mode: box
 
+switch_best:
+  name: Switch to best server
+  description: Пропинговать допустимые серверы и переключиться на тот, у которого минимальный пинг.
+  fields:
+    force_ping:
+      name: Force ping
+      description: Игнорировать кэш пингов и пропинговать все серверы заново (10–30 с).
+      required: false
+      default: false
+      selector:
+        boolean:
+
 next_valid:
   name: Next valid server
   description: Перейти на следующий допустимый сервер Happ.

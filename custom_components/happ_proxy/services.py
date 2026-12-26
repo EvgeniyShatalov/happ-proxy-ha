@@ -15,11 +15,13 @@ SERVICE_RESTART = "restart_service"
 SERVICE_UPDATE = "update_subscription"
 SERVICE_SWITCH = "switch_server"
 SERVICE_NEXT = "next_valid"
+SERVICE_BEST = "switch_best"
 SERVICE_REFRESH = "refresh"
 
 RESTART_SCHEMA = vol.Schema({vol.Optional("service", default="happ-proxy"): cv.string})
 UPDATE_SCHEMA = vol.Schema({vol.Optional("name", default="imp"): cv.string})
 SWITCH_SCHEMA = vol.Schema({vol.Required("index"): vol.Coerce(int)})
+BEST_SCHEMA = vol.Schema({vol.Optional("force_ping", default=False): cv.boolean})
 
 
 def _vm_url(hass: HomeAssistant) -> str:
@@ -61,6 +63,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         status, text = await _post(hass, "/ui/api/next-valid")
         _LOGGER.info("happ_proxy next_valid -> %s %s", status, text[:200])
 
+    async def handle_best(call: ServiceCall):
+        force = bool(call.data.get("force_ping", False))
+        force_q = "1" if force else "0"
+        status, text = await _post(hass, f"/ui/api/switch-best?force={force_q}", timeout=60)
+        _LOGGER.info("happ_proxy switch_best force=%s -> %s %s", force, status, text[:300])
+
     async def handle_refresh(call: ServiceCall):
         entries = hass.config_entries.async_entries(DOMAIN)
         for entry in entries:
@@ -72,4 +80,5 @@ async def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, SERVICE_UPDATE, handle_update, schema=UPDATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SWITCH, handle_switch, schema=SWITCH_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_NEXT, handle_next)
+    hass.services.async_register(DOMAIN, SERVICE_BEST, handle_best, schema=BEST_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, handle_refresh)

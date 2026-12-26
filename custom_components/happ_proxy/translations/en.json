@@ -67,6 +67,16 @@
         }
       }
     },
+    "switch_best": {
+      "name": "Switch to best server",
+      "description": "Ping valid servers and switch to the one with the minimum ping.",
+      "fields": {
+        "force_ping": {
+          "name": "Force ping",
+          "description": "Ignore ping cache and re-ping all servers (10-30 s)."
+        }
+      }
+    },
     "next_valid": {
       "name": "Next valid server",
       "description": "Switch to the next valid Happ server."
