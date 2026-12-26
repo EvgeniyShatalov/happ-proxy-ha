@@ -6,6 +6,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import selector
 
 from .const import (
     CONF_ALLOWED_IPS,
@@ -20,6 +21,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _is_valid_url(url: str) -> bool:
+    return isinstance(url, str) and (url.startswith("http://") or url.startswith("https://"))
 
 
 async def _test_connection(url: str) -> bool:
@@ -40,8 +45,10 @@ class HappProxyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
-            url = user_input[CONF_VM_URL].rstrip("/")
-            if await _test_connection(url):
+            url = (user_input.get(CONF_VM_URL) or "").rstrip("/")
+            if not _is_valid_url(url):
+                errors["base"] = "invalid_url"
+            elif await _test_connection(url):
                 await self.async_set_unique_id(DOMAIN)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
@@ -54,12 +61,13 @@ class HappProxyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_ALLOWED_USERS: [],
                     },
                 )
-            errors["base"] = "cannot_connect"
+            else:
+                errors["base"] = "cannot_connect"
 
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({
-                vol.Required(CONF_VM_URL, default=DEFAULT_VM_URL): cv.url,
+                vol.Required(CONF_VM_URL, default=DEFAULT_VM_URL): cv.string,
             }),
             errors=errors,
         )
@@ -77,22 +85,34 @@ class HappProxyOptionsFlow(config_entries.OptionsFlow):
         cfg = {**entry.data, **entry.options}
 
         if user_input is not None:
-            url = user_input[CONF_VM_URL].rstrip("/")
-            if await _test_connection(url):
+            url = (user_input.get(CONF_VM_URL) or "").rstrip("/")
+            allowed_ips = user_input.get(CONF_ALLOWED_IPS) or []
+            allowed_users = user_input.get(CONF_ALLOWED_USERS) or []
+            if isinstance(allowed_ips, str):
+                allowed_ips = [allowed_ips]
+            if isinstance(allowed_users, str):
+                allowed_users = [allowed_users]
+            allowed_ips = [x.strip() for x in allowed_ips if str(x).strip()]
+            allowed_users = [x.strip() for x in allowed_users if str(x).strip()]
+
+            if not _is_valid_url(url):
+                errors["base"] = "invalid_url"
+            elif await _test_connection(url):
                 data = {
                     CONF_VM_URL: url,
-                    CONF_PANEL_ADMIN_ONLY: user_input[CONF_PANEL_ADMIN_ONLY],
-                    CONF_API_ADMIN_ONLY: user_input[CONF_API_ADMIN_ONLY],
-                    CONF_ALLOWED_IPS: user_input[CONF_ALLOWED_IPS],
-                    CONF_ALLOWED_USERS: user_input[CONF_ALLOWED_USERS],
+                    CONF_PANEL_ADMIN_ONLY: bool(user_input.get(CONF_PANEL_ADMIN_ONLY)),
+                    CONF_API_ADMIN_ONLY: bool(user_input.get(CONF_API_ADMIN_ONLY)),
+                    CONF_ALLOWED_IPS: allowed_ips,
+                    CONF_ALLOWED_USERS: allowed_users,
                 }
                 return self.async_create_entry(title="", data=data)
-            errors["base"] = "cannot_connect"
+            else:
+                errors["base"] = "cannot_connect"
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Required(CONF_VM_URL, default=cfg.get(CONF_VM_URL, DEFAULT_VM_URL)): cv.url,
+                vol.Required(CONF_VM_URL, default=cfg.get(CONF_VM_URL, DEFAULT_VM_URL)): cv.string,
                 vol.Optional(
                     CONF_PANEL_ADMIN_ONLY,
                     default=cfg.get(CONF_PANEL_ADMIN_ONLY, DEFAULT_PANEL_ADMIN_ONLY),
@@ -104,11 +124,11 @@ class HappProxyOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(
                     CONF_ALLOWED_IPS,
                     default=cfg.get(CONF_ALLOWED_IPS, []),
-                ): vol.All(cv.ensure_list, [str]),
+                ): selector.TextSelector(selector.TextSelectorConfig(multiple=True)),
                 vol.Optional(
                     CONF_ALLOWED_USERS,
                     default=cfg.get(CONF_ALLOWED_USERS, []),
-                ): vol.All(cv.ensure_list, [str]),
+                ): selector.TextSelector(selector.TextSelectorConfig(multiple=True)),
             }),
             errors=errors,
         )
