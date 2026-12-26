@@ -1,7 +1,7 @@
 {
   "domain": "happ_proxy",
   "name": "Happ Proxy",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "config_flow": true,
   "documentation": "https://github.com/EvgeniyShatalov/happ-proxy-ha",
   "issue_tracker": "https://github.com/EvgeniyShatalov/happ-proxy-ha/issues",

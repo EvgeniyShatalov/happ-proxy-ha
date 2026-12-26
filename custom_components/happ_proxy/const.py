@@ -20,5 +20,7 @@ API_MAP = {
     "ping": "/ping",
     "switch": "/ui/api/switch",
     "restart": "/ui/api/restart",
+    "restart-service": "/ui/api/restart-service",
+    "next-valid": "/ui/api/next-valid",
     "update-sub": "/ui/api/update-sub",
 }
