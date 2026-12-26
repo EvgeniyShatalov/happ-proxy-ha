@@ -21,6 +21,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     entities = [
         VpnLatencySensor(coordinator, entry),
         DirectLatencySensor(coordinator, entry),
+        ActiveServerPingSensor(coordinator, entry),
         ExitIpSensor(coordinator, entry),
         DirectIpSensor(coordinator, entry),
         ActiveConnectionsSensor(coordinator, entry),
@@ -100,6 +101,22 @@ class DirectLatencySensor(HappBaseSensor):
     def native_value(self):
         data = self.coordinator.data or {}
         return ((data.get("vpn") or {}).get("direct") or {}).get("latency_ms")
+
+
+class ActiveServerPingSensor(HappBaseSensor):
+    _attr_name = "Happ Proxy Active Server Ping"
+    _attr_native_unit_of_measurement = "ms"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:speedometer"
+
+    @property
+    def unique_id(self):
+        return f"{self._entry.entry_id}_active_server_ping"
+
+    @property
+    def native_value(self):
+        data = self.coordinator.data or {}
+        return (data.get("happ") or {}).get("active_server_ping_ms")
 
 
 class ExitIpSensor(HappBaseSensor):
