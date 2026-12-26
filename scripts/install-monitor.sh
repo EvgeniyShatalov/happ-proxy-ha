@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/main}"
+REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/EvgeniyShatalov/happ-proxy-ha/main}"
 ALLOWED_CLIENTS="${ALLOWED_CLIENTS:-192.168.1.222,127.0.0.1,::1}"
 PORT="${PORT:-18080}"
 TOKEN="${TOKEN:-}"
