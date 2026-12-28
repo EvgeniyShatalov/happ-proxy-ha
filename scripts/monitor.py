@@ -33,10 +33,15 @@ EXCLUDED_TAG_MARKERS = ("осталось", "(осталось", "осталос
 _state_lock = threading.Lock()
 _vpn_lock = threading.Lock()
 _servers_lock = threading.Lock()
+_ping_lock = threading.Lock()
 _cpu_prev = None
 _net_prev = None
 _ip_cache = {"ts": 0, "data": None}
 _servers_cache = {"ts": 0, "data": None}
+_ping_cache = {"ts": 0, "results": {}, "in_progress": False}
+PING_CACHE_TTL = 300
+_vpn_last_ok = {"ts": 0, "exit_ip": None, "direct_ip": None, "socks_ip": None, "http_ip": None}
+VPN_STALE_SEC = 120
 
 
 def is_excluded_tag(tag: str) -> bool:
@@ -80,6 +85,66 @@ def ping_many(servers, timeout=1.0, max_workers=40):
         for idx, ms in ex.map(one, servers):
             results[str(idx)] = ms
     return results
+
+
+def ping_all_valid(force=False, max_age=PING_CACHE_TTL):
+    with _ping_lock:
+        now = time.time()
+        if not force and _ping_cache["results"] and (now - _ping_cache["ts"]) < max_age:
+            return dict(_ping_cache["results"])
+        if _ping_cache["in_progress"]:
+            for _ in range(300):
+                if not _ping_cache["in_progress"]:
+                    break
+                time.sleep(0.1)
+            return dict(_ping_cache["results"])
+        _ping_cache["in_progress"] = True
+
+    try:
+        servers = get_servers(force=False).get("servers", [])
+        results = ping_many(servers, timeout=1.0, max_workers=40)
+        with _ping_lock:
+            _ping_cache["results"] = results
+            _ping_cache["ts"] = time.time()
+        return results
+    finally:
+        with _ping_lock:
+            _ping_cache["in_progress"] = False
+
+
+def get_best_server(force_ping=False):
+    servers_data = get_servers(force=True)
+    valid = servers_data.get("servers", [])
+    if not valid:
+        return {"ok": False, "error": "no valid servers"}
+    results = ping_all_valid(force=force_ping)
+    candidates = []
+    for s in valid:
+        ms = results.get(str(s["index"]))
+        if ms is not None:
+            candidates.append((ms, s))
+    if not candidates:
+        return {
+            "ok": False,
+            "error": "no reachable servers",
+            "pinged": len(valid),
+            "cached_age_sec": int(time.time() - _ping_cache["ts"]) if _ping_cache["ts"] else None,
+        }
+    candidates.sort(key=lambda x: x[0])
+    best_ms, best = candidates[0]
+    return {
+        "ok": True,
+        "best": best,
+        "best_ping_ms": best_ms,
+        "candidates_count": len(candidates),
+        "total_valid": len(valid),
+        "top": [
+            {"index": s["index"], "ping_ms": ms, "address": s["address"],
+             "protocol": s["protocol"], "tag": s["tag"]}
+            for ms, s in candidates[:5]
+        ],
+        "cached_age_sec": int(time.time() - _ping_cache["ts"]) if _ping_cache["ts"] else None,
+    }
 
 
 def service_status(name):
@@ -359,12 +424,30 @@ def get_vpn_ips(force=False):
         direct_ip = direct["ip"]
         vpn_active = bool(exit_ip) and (direct_ip is None or exit_ip != direct_ip)
 
+        now_ts = time.time()
+        if vpn_active:
+            _vpn_last_ok["ts"] = now_ts
+            _vpn_last_ok["exit_ip"] = exit_ip
+            _vpn_last_ok["direct_ip"] = direct_ip
+            _vpn_last_ok["socks_ip"] = socks["ip"]
+            _vpn_last_ok["http_ip"] = http["ip"]
+        else:
+            age = now_ts - _vpn_last_ok["ts"]
+            if _vpn_last_ok["exit_ip"] and age < VPN_STALE_SEC:
+                exit_ip = _vpn_last_ok["exit_ip"]
+                direct_ip = _vpn_last_ok["direct_ip"]
+                vpn_active = True
+
+        stale_age = int(now_ts - _vpn_last_ok["ts"]) if _vpn_last_ok["ts"] else None
+
         data = {
             "direct_ip": direct_ip,
             "exit_ip_socks": socks["ip"],
             "exit_ip_http": http["ip"],
             "exit_ip": exit_ip,
             "vpn_active": vpn_active,
+            "vpn_active_stale": stale_age,
+            "last_ok_ts": _vpn_last_ok["ts"],
             "direct": direct,
             "socks": socks,
             "http": http,
@@ -456,6 +539,11 @@ def collect_status():
     services[MONITOR_SERVICE] = service_status(MONITOR_SERVICE)
     servers = get_servers()
 
+    active = servers.get("active_server")
+    active_ping = None
+    if active and active.get("address"):
+        active_ping = tcp_ping(active["address"], timeout=0.8)
+
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "hostname": os.uname().nodename,
@@ -465,9 +553,10 @@ def collect_status():
         "system": system_metrics(),
         "happ": {
             "selected_selector": read_selector(),
-            "active_server": servers.get("active_server"),
+            "active_server": active,
             "servers_count": servers.get("count"),
             "excluded_count": servers.get("excluded_count"),
+            "active_server_ping_ms": active_ping,
         },
         "vpn": get_vpn_ips(),
         "telemt": get_telemt(services.get("mtproxyl-telemt", {}).get("state") == "active"),
@@ -480,7 +569,7 @@ def collect_status():
 
 
 def allowed_clients():
-    raw = os.environ.get("ALLOWED_CLIENTS", "192.168.1.0/24,127.0.0.1,::1")
+    raw = os.environ.get("ALLOWED_CLIENTS", "127.0.0.1,::1")
     return [x.strip() for x in raw.split(",") if x.strip()]
 
 
@@ -608,6 +697,18 @@ def do_set_server(idx):
         "stderr": err[:300],
     }
     return code == 0, res
+
+
+def do_switch_best(force_ping=False):
+    info = get_best_server(force_ping=force_ping)
+    if not info.get("ok"):
+        return False, info
+    idx = info["best"]["index"]
+    ok, res = do_set_server(idx)
+    merged = dict(info)
+    merged.update(res)
+    merged["switched_to"] = idx
+    return ok, merged
 
 
 UI_HTML = r"""<!doctype html>
@@ -979,6 +1080,9 @@ class Handler(BaseHTTPRequestHandler):
         elif parsed.path == "/servers":
             force = (qs.get("force") or ["0"])[0] in ("1", "true", "yes")
             self._send_json(200, get_servers(force=force))
+        elif parsed.path == "/servers/best":
+            force = (qs.get("force") or ["0"])[0] in ("1", "true", "yes")
+            self._send_json(200, get_best_server(force_ping=force))
         elif parsed.path == "/ping":
             idx_raw = (qs.get("indices") or [""])[0]
             servers = get_servers(force=False).get("servers", [])
@@ -1036,6 +1140,36 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/ui/api/next-valid":
+            ok, res = do_next_valid()
+            self._send_json(200 if ok else 500, res)
+            return
+
+        if parsed.path == "/ui/api/restart-service":
+            service = str(body.get("service", (qs.get("service") or ["happ-proxy"])[0]))
+            if service == "all":
+                targets = SERVICES
+            elif service in SERVICES:
+                targets = [service]
+            else:
+                self._send_json(400, {"ok": False, "error": "unknown service", "allowed": SERVICES + ["all"]})
+                return
+            code, out, err = run_cmd(["systemctl", "restart"] + targets, timeout=40)
+            reset_caches()
+            self._send_json(200 if code == 0 else 500, {
+                "ok": code == 0,
+                "targets": targets,
+                "returncode": code,
+                "stderr": err[:300],
+            })
+            return
+
+        if parsed.path == "/ui/api/switch-best":
+            force = str(body.get("force", (qs.get("force") or ["0"])[0])).lower() in ("1", "true", "yes")
+            ok, res = do_switch_best(force_ping=force)
+            self._send_json(200 if ok else 500, res)
+            return
+
         if parsed.path == "/ui/api/update-sub":
             name = str(body.get("name", "imp"))
             if not re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", name):
@@ -1069,6 +1203,12 @@ class Handler(BaseHTTPRequestHandler):
             if name in body:
                 return body[name]
             return (qs.get(name) or [default])[0]
+
+        if parsed.path == "/action/switch-best":
+            force = str(param("force", "0")).lower() in ("1", "true", "yes")
+            ok, res = do_switch_best(force_ping=force)
+            self._send_json(200 if ok else 500, res)
+            return
 
         if parsed.path == "/action/next-valid":
             ok, res = do_next_valid()
