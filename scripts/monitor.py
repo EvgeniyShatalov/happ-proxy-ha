@@ -28,7 +28,16 @@ TRACK_PORTS = [443, 9090, 9091, 10808, 10809, 10818, 10819, 18080]
 PROXY_PORTS = {10808, 10809}
 INTERNAL_PORTS = {10818, 10819}
 
-EXCLUDED_TAG_MARKERS = ("осталось", "(осталось", "осталось:")
+EXCLUDED_TAG_MARKERS = (
+    "осталось",
+    "(осталось",
+    "осталось:",
+    "белые списки",
+    "белый список",
+    "белых списков",
+    "whitelist",
+    "white list",
+)
 
 _state_lock = threading.Lock()
 _vpn_lock = threading.Lock()
